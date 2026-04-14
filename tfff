@@ -1,0 +1,51 @@
+
+import numpy as np
+import matplotlib.pyplot as plt
+import time
+
+
+# 1. BUILD SYSTEM
+def build_system(N, T=100):
+    A = np.zeros((N*N, N*N))
+    b = np.zeros(N*N)
+    for i in range(N):
+        for j in range(N):
+            k = i*N + j
+            # ---boundary---
+            if i == 0 or i == N-1 or j == 0 or j == N-1:
+                A[k, k] = 1
+                b[k] = T
+            # ---interior---
+            else:
+                A[k, k] = -4
+                A[k, k-1] = 1
+                A[k, k+1] = 1
+                A[k, k-N] = 1
+                A[k, k+N] = 1
+    return A, b 
+
+# 2. GAUSS-SEIDEL
+
+def gauss_seidel(A, b, tol=1e-6, max_iter=2000):
+
+    n = len(b)
+    x = np.zeros(n)
+    residuals = []
+
+    for it in range(max_iter):
+
+        for i in range(n):
+
+            s1 = np.dot(A[i, :i], x[:i])      # updated values
+            s2 = np.dot(A[i, i+1:], x[i+1:])  # old values
+
+            x[i] = (b[i] - s1 - s2) / A[i, i]
+
+        r = np.linalg.norm(A @ x - b)
+        residuals.append(r)
+
+        if r < tol:
+            print(f"  Convergence en {it+1} itérations  (résidu = {r:.2e})")
+            break
+
+    return x, residuals
