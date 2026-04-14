@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 import time
 
 
-# 1. BUILD SYSTEM
+# . BUILD SYSTEM
 def build_system(N, T=100):
     A = np.zeros((N*N, N*N))
     b = np.zeros(N*N)
@@ -24,7 +24,7 @@ def build_system(N, T=100):
                 A[k, k+N] = 1
     return A, b 
 
-# 2. GAUSS-SEIDEL
+# . GAUSS-SEIDEL
 
 def gauss_seidel(A, b, tol=1e-6, max_iter=2000):
 
@@ -49,3 +49,112 @@ def gauss_seidel(A, b, tol=1e-6, max_iter=2000):
             break
 
     return x, residuals
+# . DIRECT SOLVER
+
+def direct_solver(A, b):
+    return np.linalg.solve(A, b)
+
+# . EXPERIMENT
+
+def experiment(N, T):
+
+    print(f"\n  N={N}, T_bord={T}°")
+
+    A, b = build_system(N, T)
+
+    t0 = time.time()
+    x_direct = direct_solver(A, b)
+    t_direct = time.time() - t0
+
+    t0 = time.time()
+    x_gs, res = gauss_seidel(A, b)
+    t_gs = time.time() - t0
+
+    error   = np.max(np.abs(x_direct - x_gs))
+    rel_err = error / (np.abs(x_direct).max() + 1e-12)
+
+    print(f"  Erreur max      = {error:.2e}")
+    print(f"  Erreur relative = {rel_err:.2e}")
+    print(f"  Temps direct    = {t_direct*1000:.2f} ms  |  Temps GS = {t_gs*1000:.2f} ms")
+    print(f"  Itérations GS   = {len(res)}")
+
+    return x_direct, x_gs, res, error, rel_err, t_direct, t_gs
+
+
+# . EXP 1 — BOUNDARY EFFECT
+
+print("\n" + "="*55)
+print("EXPÉRIENCE 1 — Effet de la température aux bords (N=10)")
+print("="*55)
+
+N = 10
+boundary_values = [0, 50, 100, 200]
+
+fig, axes = plt.subplots(1, 4, figsize=(16, 4), constrained_layout=True)
+fig.suptitle("Effet de T_bord sur le champ intérieur", fontsize=12)
+
+for i in range(4):
+
+    ax = axes[i]
+    bv = boundary_values[i]
+
+    A, b = build_system(N, bv)
+    x = direct_solver(A, b)
+
+    T_grid = x.reshape(N, N)
+
+    img = ax.imshow(T_grid, cmap='hot', vmin=0, vmax=max(boundary_values))
+    ax.set_title(f"T_bord = {bv}°")
+    ax.axis('off')
+
+    plt.colorbar(img, ax=ax)
+
+plt.savefig("exp1_boundary.png", dpi=120, bbox_inches='tight')
+plt.show()
+print("  → Sauvegardé : exp1_boundary.png")
+
+
+# . EXP 2 — GRID SIZE
+
+print("\n" + "="*55)
+print("EXPÉRIENCE 2 — Effet de la taille de grille")
+print("="*55)
+
+grid_sizes = [5, 10, 15, 20]
+
+fig, axes = plt.subplots(2, 4, figsize=(16, 8), constrained_layout=True)
+fig.suptitle("Solution et convergence GS selon la taille de grille", fontsize=12)
+
+results = []   # on stocke pour le rapport
+
+for col in range(4):
+
+    N = grid_sizes[col]
+
+    x_direct, x_gs, res, error, rel_err, t_d, t_g = experiment(N, 100)
+    results.append({'N': N, 'error': error, 'rel_err': rel_err,
+                    't_direct': t_d, 't_gs': t_g, 'iters': len(res)})
+
+    # ---solution---
+    ax = axes[0, col]
+    T_grid = x_direct.reshape(N, N)
+
+    img = ax.imshow(T_grid, cmap='hot')
+    ax.set_title(f"N = {N}  ({N}×{N})")
+    ax.axis('off')
+
+    plt.colorbar(img, ax=ax)
+
+    # ---convergence---
+    ax = axes[1, col]
+
+    ax.semilogy(res, color='steelblue', linewidth=1.5)
+    ax.set_title(f"{len(res)} itérations")
+    ax.set_xlabel("itération")
+    ax.set_ylabel("résidu ‖Ax−b‖")
+
+    ax.grid(True, alpha=0.3)
+
+plt.savefig("exp2_grid.png", dpi=120, bbox_inches='tight')
+plt.show()
+print("  → Sauvegardé : exp2_grid.png")
